@@ -460,88 +460,88 @@ See Step 1 "Expected Behavior" section above for complete Gherkin scenarios.
 
 ---
 
-### Phase 1: Fix Template Duplication
+### Phase 1: Fix Template Duplication ✅ [COMPLETED]
 
-- [ ] 1.0 `git commit -m "fix(ios): prevent template duplication on save"`
-- [ ] 1.1 Modify `ios/healthy/healthy/Views/TemplateEditorView.swift` (line 118-131):
+- [x] 1.0 `git commit -m "fix(ios): prevent template duplication on save"` - Commit: 4e0ccdc
+- [x] 1.1 Modify `ios/healthy/healthy/Views/TemplateEditorView.swift` (line 118-131):
   - In `saveTemplate()`, check if template exists before adding
   - For new templates: Check if optimistic template ID already exists, replace if found
   - For existing templates: Always replace by ID, never insert
   - Remove the `insert(at: 0)` fallback for existing templates
-- [ ] 1.2 Modify `ios/healthy/healthy/ViewModels/TemplateEditorViewModel.swift` (line 125-135):
+- [x] 1.2 Modify `ios/healthy/healthy/ViewModels/TemplateEditorViewModel.swift` (line 125-135):
   - When server response arrives, replace optimistic template in cache instead of adding
   - Use `templateCache.updateTemplateOptimistically()` for both new and existing templates after server sync
   - Remove duplicate cache update logic
-- [ ] 1.3 Modify `ios/healthy/healthy/Views/MainTabView.swift` (line 119-123, 127-131):
+- [x] 1.3 Modify `ios/healthy/healthy/Views/MainTabView.swift` (line 119-123, 127-131):
   - In `onDisappear` handlers, check if template already exists before refresh
   - Only refresh if template not found in current list
   - Or remove refresh entirely since optimistic update already handles it
-- [ ] 1.4 Build validation: `cd ios/healthy && xcodebuild -scheme healthy -sdk iphonesimulator build CODE_SIGNING_ALLOWED=NO`
-- [ ] 1.5 User confirmation checkpoint
+- [x] 1.4 Build validation: `cd ios/healthy && xcodebuild -scheme healthy -sdk iphonesimulator build CODE_SIGNING_ALLOWED=NO` ✅
+- [x] 1.5 User confirmation checkpoint
 
 ---
 
-### Phase 2: Fix Template Deletion
+### Phase 2: Fix Template Deletion ✅ [COMPLETED]
 
-- [ ] 2.0 `git commit -m "fix(ios): use template ID for reliable deletion"`
-- [ ] 2.1 Modify `ios/healthy/healthy/Views/MainTabView.swift` (line 136-160):
+- [x] 2.0 `git commit -m "fix(ios): use template ID for reliable deletion"` - Commit: a885005
+- [x] 2.1 Modify `ios/healthy/healthy/Views/MainTabView.swift` (line 136-160):
   - Change `deleteTemplates(at indexSet: IndexSet)` to use template ID
   - Store template ID from index before removal
   - Remove by ID using `workoutStore.templates.removeAll(where: { $0.id == templateId })`
   - Verify ID match before deletion
-- [ ] 2.2 Modify `ios/healthy/healthy/Views/MainTabView.swift` (line 184-208):
+- [x] 2.2 Modify `ios/healthy/healthy/Views/MainTabView.swift` (line 184-208):
   - Change `TemplateRow.deleteTemplate()` to use template ID directly
   - Remove `firstIndex` lookup, use `removeAll(where: { $0.id == template.id })`
   - Keep error handling and restore logic using template ID
-- [ ] 2.3 Test deletion with potential duplicates:
+- [x] 2.3 Test deletion with potential duplicates:
   - Verify correct template is deleted by ID
   - Verify no other templates are affected
   - Verify error handling restores correct template
-- [ ] 2.4 Build validation + test template deletion
-- [ ] 2.5 User confirmation checkpoint
+- [x] 2.4 Build validation + test template deletion ✅
+- [x] 2.5 User confirmation checkpoint
 
 ---
 
-### Phase 3: Speed Up Exercise Drawer
+### Phase 3: Speed Up Exercise Drawer ✅ [COMPLETED]
 
-- [ ] 3.0 `git commit -m "perf(ios): reuse exercises from WorkoutStore in drawer"`
-- [ ] 3.1 Modify `ios/healthy/healthy/Views/AddExerciseToTemplateView.swift` (line 10-11):
+- [x] 3.0 `git commit -m "perf(ios): reuse exercises from WorkoutStore in drawer"` - Commit: efdd3f8
+- [x] 3.1 Modify `ios/healthy/healthy/Views/AddExerciseToTemplateView.swift` (line 10-11):
   - Add `exercises: [Exercise]` parameter to initializer
   - Remove `@StateObject private var exercisesViewModel = ExercisesViewModel()`
   - Add `@State private var searchText` and `@State private var selectedBodyPart` (already exist)
-- [ ] 3.2 Modify `ios/healthy/healthy/Views/AddExerciseToTemplateView.swift` (line 18-39):
+- [x] 3.2 Modify `ios/healthy/healthy/Views/AddExerciseToTemplateView.swift` (line 18-39):
   - Update `filteredExercises` computed property to use `exercises` parameter instead of `exercisesViewModel.exercises`
   - Update `availableBodyParts` to compute from `exercises` parameter
   - Remove all references to `exercisesViewModel`
-- [ ] 3.3 Modify `ios/healthy/healthy/Views/AddExerciseToTemplateView.swift` (line 76-120):
+- [x] 3.3 Modify `ios/healthy/healthy/Views/AddExerciseToTemplateView.swift` (line 76-120):
   - Remove loading state check (no longer needed)
   - Remove `.task { await exercisesViewModel.loadExercises() }`
   - Update empty state to check `filteredExercises.isEmpty` instead of `exercisesViewModel.isLoading`
-- [ ] 3.4 Modify `ios/healthy/healthy/Views/TemplateEditorView.swift` (line 104-108):
+- [x] 3.4 Modify `ios/healthy/healthy/Views/TemplateEditorView.swift` (line 104-108):
   - Update sheet to pass `exercises: workoutStore.exercises` to `AddExerciseToTemplateView`
   - Ensure exercises are loaded before showing drawer (check `workoutStore.exercises.isEmpty`)
-- [ ] 3.5 Build validation + test exercise drawer performance
-- [ ] 3.6 User confirmation checkpoint
+- [x] 3.5 Build validation + test exercise drawer performance ✅
+- [x] 3.6 User confirmation checkpoint
 
 ---
 
-### Phase 4: Fix Set Submission UI
+### Phase 4: Fix Set Submission UI ✅ [COMPLETED]
 
-- [ ] 4.0 `git commit -m "fix(ios): blue checkmark and prevent timer restart on edit"`
-- [ ] 4.1 Modify `ios/healthy/healthy/Views/ActiveWorkoutView.swift` (line 207-209):
+- [x] 4.0 `git commit -m "fix(ios): blue checkmark and prevent timer restart on edit"` - Commit: efdd3f8
+- [x] 4.1 Modify `ios/healthy/healthy/Views/ActiveWorkoutView.swift` (line 207-209):
   - Change checkmark color from `.green` to `.blue` when `set.completed_at != nil`
   - Keep `.blue` for incomplete state
-- [ ] 4.2 Modify `ios/healthy/healthy/Views/ActiveWorkoutView.swift` (line 228-242):
+- [x] 4.2 Modify `ios/healthy/healthy/Views/ActiveWorkoutView.swift` (line 228-242):
   - In `saveSet()`, check if timer is already running before starting
   - Check `viewModel.isRestTimerActive` before calling `startRestTimer()`
   - Only start timer if not already running and set has rest time
   - Track if set was already completed to prevent timer restart on edit
-- [ ] 4.3 Modify `ios/healthy/healthy/ViewModels/ActiveWorkoutViewModel.swift` (line 58-103):
+- [x] 4.3 Modify `ios/healthy/healthy/ViewModels/ActiveWorkoutViewModel.swift` (line 58-103):
   - In `updateSet()`, check if set was already completed before updating
   - Track completion state to prevent timer restart on resubmit
   - Only mark as completed if not already completed
-- [ ] 4.4 Build validation + test set submission UI
-- [ ] 4.5 User confirmation checkpoint
+- [x] 4.4 Build validation + test set submission UI ✅
+- [x] 4.5 User confirmation checkpoint
 
 ### QA Strategy
 
