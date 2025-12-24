@@ -283,16 +283,18 @@ async def sync_workout_batch(session_id: str, sync_request: WorkoutSyncRequest, 
     # Use user's authenticated client for RLS
     user_client = user.get_supabase_client()
     
-    # Verify workout belongs to user
+    # Verify workout belongs to user (don't use .single() to avoid error on 0 rows)
     workout_resp = user_client.table("workout_sessions") \
         .select("*") \
         .eq("id", session_id) \
         .eq("user_id", user.id) \
-        .single() \
         .execute()
     
-    if not workout_resp.data:
-        raise HTTPException(status_code=404, detail="Workout not found")
+    if not workout_resp.data or len(workout_resp.data) == 0:
+        raise HTTPException(
+            status_code=404, 
+            detail="Workout not found. The workout may not have been created on the server yet. Please ensure the workout is created before syncing sets."
+        )
     
     # Update all sets in batch
     for set_update in sync_request.sets:
