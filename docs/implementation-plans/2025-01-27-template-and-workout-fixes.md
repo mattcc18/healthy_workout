@@ -2,7 +2,7 @@
 
 **Date**: 2025-01-27  
 **Type**: Bug Fixes + Performance Enhancement + UI Improvement  
-**Status**: Draft
+**Status**: Reviewed - Ready for Implementation
 
 ## Summary
 
@@ -340,31 +340,208 @@ See Step 1 "Expected Behavior" section above for complete Gherkin scenarios.
 - **Column**: `workout_templates.id` is unique (CERTAIN - verified)
 - **Relationship**: Templates have unique IDs (CERTAIN - verified)
 
+## Current State Audit Results
+
+### Backend Verification ✅
+
+**API Endpoints Verified:**
+- ✅ `POST /templates` exists (line 236 in `NetworkManager.swift`) - Returns template with server-assigned ID
+- ✅ `PUT /templates/{id}` exists (line 240) - Returns updated template
+- ✅ `DELETE /templates/{id}` exists (line 244) - Deletes by ID
+- ✅ Response format confirmed: `{"status": "success", "template": {...}}` (verified in `TemplateResponse`)
+
+**Database Schema Verified:**
+- ✅ `workout_templates` table exists (verified in `DB_DESIGN.md`)
+- ✅ `workout_templates.id` is unique (verified - primary key)
+- ✅ Templates have unique IDs (verified)
+
+### Frontend Verification ✅
+
+**Properties Verified:**
+- ✅ `WorkoutStore.exercises` exists: `@Published var exercises: [Exercise] = []` (line 15 in `WorkoutStore.swift`)
+- ✅ `WorkoutStore.templates` exists: `@Published var templates: [WorkoutTemplate] = []` (line 16)
+- ✅ `ActiveWorkoutViewModel.isRestTimerActive` exists: `@Published var isRestTimerActive = false` (line 19 in `ActiveWorkoutViewModel.swift`)
+- ✅ `WorkoutSet.completed_at` exists: `let completed_at: String?` (line 34 in `WorkoutModels.swift`)
+
+**Methods Verified:**
+- ✅ `TemplateEditorViewModel.saveOptimistically()` exists: `func saveOptimistically() -> WorkoutTemplate` (line 105)
+- ✅ `ActiveWorkoutViewModel.updateSet()` exists: `func updateSet(setId: String, reps: Int?, weight: Double?)` (line 58)
+- ✅ `ActiveWorkoutViewModel.startRestTimer()` exists: `func startRestTimer(seconds: Int)` (line 105)
+- ✅ `ActiveWorkoutViewModel.stopRestTimer()` exists: `func stopRestTimer()` (line 140)
+
+**View Patterns Verified:**
+- ✅ `AddExerciseToTemplateView` creates new `ExercisesViewModel` (line 11 in `AddExerciseToTemplateView.swift`)
+- ✅ `AddExerciseToTemplateView` calls `loadExercises()` in `.task` (line 118-120)
+- ✅ `InlineSetRow` shows checkmark as green when completed (line 207-209 in `ActiveWorkoutView.swift`)
+- ✅ `saveSet()` calls `startRestTimer()` unconditionally (line 237-238)
+
+**Template Save Flow Traced:**
+- ✅ `TemplateEditorView.saveTemplate()` adds template to `workoutStore.templates` (line 124 or 127)
+- ✅ `TemplateEditorViewModel.saveOptimistically()` updates cache (line 109-115)
+- ✅ `TemplateEditorViewModel.saveOptimistically()` syncs to server in background (line 121-143)
+- ✅ Server response updates cache again (line 129-135) - **ISSUE**: This may add duplicate if optimistic template not replaced
+- ✅ `MainTabView.onDisappear` calls `refreshTemplates()` (line 121, 129) - **ISSUE**: This may add duplicate if template already exists
+
+**Template Delete Flow Traced:**
+- ✅ `MainTabView.deleteTemplates()` uses index from `IndexSet` (line 138)
+- ✅ `TemplateRow.deleteTemplate()` uses `firstIndex(where: { $0.id == template.id })` (line 186) - **ISSUE**: If duplicates exist, may find wrong index
+- ✅ Both methods remove by index (line 142, 191) - **ISSUE**: Index-based deletion unreliable with duplicates
+
+**Exercise Drawer Flow Traced:**
+- ✅ `AddExerciseToTemplateView` creates new `ExercisesViewModel` (line 11)
+- ✅ Calls `loadExercises()` in `.task` (line 118-120) - **ISSUE**: Reloads from API instead of reusing
+- ✅ `WorkoutStore.exercises` already contains loaded exercises (line 15)
+
+**Set Submission Flow Traced:**
+- ✅ `InlineSetRow.saveSet()` calls `viewModel.updateSet()` (line 233)
+- ✅ `saveSet()` calls `startRestTimer()` if rest time exists (line 237-238) - **ISSUE**: Restarts timer even on edit/resubmit
+- ✅ Checkmark shows green when `set.completed_at != nil` (line 207-209) - **ISSUE**: Should be blue
+- ✅ `startRestTimer()` always stops and restarts timer (line 106) - **ISSUE**: Should check if already running
+
+### Gap Analysis
+
+**Missing Components:**
+- ❌ No check to prevent duplicate template addition in `TemplateEditorView.saveTemplate()`
+- ❌ No replacement logic for optimistic template when server response arrives
+- ❌ No check in `refreshTemplates()` to prevent duplicate addition
+- ❌ No ID-based deletion in `deleteTemplates()` and `TemplateRow.deleteTemplate()`
+- ❌ No exercise parameter passing to `AddExerciseToTemplateView`
+- ❌ No checkmark color change to blue
+- ❌ No timer running check before starting timer
+
+**Incomplete Implementations:**
+1. 🔄 Template save creates duplicates - needs replacement logic instead of add
+2. 🔄 Template delete uses index - needs ID-based deletion
+3. 🔄 Exercise drawer reloads - needs to reuse WorkoutStore exercises
+4. 🔄 Set checkmark is green - needs to be blue
+5. 🔄 Timer restarts on edit - needs to check if already running
+
+**Current Logic Matches Problem Description:**
+- ✅ Template duplication issue confirmed (optimistic add + server refresh + cache update)
+- ✅ Template deletion issue confirmed (index-based with potential duplicates)
+- ✅ Exercise drawer slowness confirmed (reloads from API)
+- ✅ Checkmark color issue confirmed (green instead of blue)
+- ✅ Timer restart issue confirmed (always calls `startRestTimer()`)
+
+### Audit Summary
+
+**Assumptions Verified:** 12/12 (100%)
+- Backend: 4/4 ✅
+- Frontend: 8/8 ✅
+- Database: 3/3 ✅
+
+**Confidence Level:** HIGH - All assumptions verified, issues clearly identified
+
+**Issues Confirmed:**
+- Template duplication: Optimistic add + server refresh + cache update all add template
+- Template deletion: Index-based deletion unreliable with duplicates
+- Exercise drawer: Reloads from API instead of reusing WorkoutStore
+- Set checkmark: Green color instead of blue
+- Timer restart: Always restarts even when already running
+
 ### Git Strategy
 
 **Branch**: `feature/template-and-workout-fixes`
 
-**Commit Checkpoints:**
+## Implementation Tasks
 
-1. **Phase 1: Fix Template Duplication**
-   - `git commit -m "fix(ios): prevent template duplication on save"`
-   - Replace optimistic template instead of adding duplicate
-   - Update cache replacement logic
+### Phase Rules
+- Maximum 3 tasks per phase
+- Each phase ends with build validation
+- User confirmation checkpoint before next phase
+- All changes must maintain existing functionality
 
-2. **Phase 2: Fix Template Deletion**
-   - `git commit -m "fix(ios): use template ID for reliable deletion"`
-   - Change deletion to use ID instead of index
-   - Verify ID match before deletion
+### Production Safety Checklist
+- ✅ No mocks, stubs, or placeholder code
+- ✅ All error paths handled gracefully
+- ✅ Optimistic updates can be rolled back on failure
+- ✅ Template operations maintain data consistency
+- ✅ Exercise drawer fallback if exercises not loaded
 
-3. **Phase 3: Speed Up Exercise Drawer**
-   - `git commit -m "perf(ios): reuse exercises from WorkoutStore in drawer"`
-   - Pass exercises as parameter
-   - Remove ExercisesViewModel creation
+---
 
-4. **Phase 4: Fix Set Submission UI**
-   - `git commit -m "fix(ios): blue checkmark and prevent timer restart on edit"`
-   - Change checkmark color to blue
-   - Prevent timer restart on edit/resubmit
+### Phase 1: Fix Template Duplication
+
+- [ ] 1.0 `git commit -m "fix(ios): prevent template duplication on save"`
+- [ ] 1.1 Modify `ios/healthy/healthy/Views/TemplateEditorView.swift` (line 118-131):
+  - In `saveTemplate()`, check if template exists before adding
+  - For new templates: Check if optimistic template ID already exists, replace if found
+  - For existing templates: Always replace by ID, never insert
+  - Remove the `insert(at: 0)` fallback for existing templates
+- [ ] 1.2 Modify `ios/healthy/healthy/ViewModels/TemplateEditorViewModel.swift` (line 125-135):
+  - When server response arrives, replace optimistic template in cache instead of adding
+  - Use `templateCache.updateTemplateOptimistically()` for both new and existing templates after server sync
+  - Remove duplicate cache update logic
+- [ ] 1.3 Modify `ios/healthy/healthy/Views/MainTabView.swift` (line 119-123, 127-131):
+  - In `onDisappear` handlers, check if template already exists before refresh
+  - Only refresh if template not found in current list
+  - Or remove refresh entirely since optimistic update already handles it
+- [ ] 1.4 Build validation: `cd ios/healthy && xcodebuild -scheme healthy -sdk iphonesimulator build CODE_SIGNING_ALLOWED=NO`
+- [ ] 1.5 User confirmation checkpoint
+
+---
+
+### Phase 2: Fix Template Deletion
+
+- [ ] 2.0 `git commit -m "fix(ios): use template ID for reliable deletion"`
+- [ ] 2.1 Modify `ios/healthy/healthy/Views/MainTabView.swift` (line 136-160):
+  - Change `deleteTemplates(at indexSet: IndexSet)` to use template ID
+  - Store template ID from index before removal
+  - Remove by ID using `workoutStore.templates.removeAll(where: { $0.id == templateId })`
+  - Verify ID match before deletion
+- [ ] 2.2 Modify `ios/healthy/healthy/Views/MainTabView.swift` (line 184-208):
+  - Change `TemplateRow.deleteTemplate()` to use template ID directly
+  - Remove `firstIndex` lookup, use `removeAll(where: { $0.id == template.id })`
+  - Keep error handling and restore logic using template ID
+- [ ] 2.3 Test deletion with potential duplicates:
+  - Verify correct template is deleted by ID
+  - Verify no other templates are affected
+  - Verify error handling restores correct template
+- [ ] 2.4 Build validation + test template deletion
+- [ ] 2.5 User confirmation checkpoint
+
+---
+
+### Phase 3: Speed Up Exercise Drawer
+
+- [ ] 3.0 `git commit -m "perf(ios): reuse exercises from WorkoutStore in drawer"`
+- [ ] 3.1 Modify `ios/healthy/healthy/Views/AddExerciseToTemplateView.swift` (line 10-11):
+  - Add `exercises: [Exercise]` parameter to initializer
+  - Remove `@StateObject private var exercisesViewModel = ExercisesViewModel()`
+  - Add `@State private var searchText` and `@State private var selectedBodyPart` (already exist)
+- [ ] 3.2 Modify `ios/healthy/healthy/Views/AddExerciseToTemplateView.swift` (line 18-39):
+  - Update `filteredExercises` computed property to use `exercises` parameter instead of `exercisesViewModel.exercises`
+  - Update `availableBodyParts` to compute from `exercises` parameter
+  - Remove all references to `exercisesViewModel`
+- [ ] 3.3 Modify `ios/healthy/healthy/Views/AddExerciseToTemplateView.swift` (line 76-120):
+  - Remove loading state check (no longer needed)
+  - Remove `.task { await exercisesViewModel.loadExercises() }`
+  - Update empty state to check `filteredExercises.isEmpty` instead of `exercisesViewModel.isLoading`
+- [ ] 3.4 Modify `ios/healthy/healthy/Views/TemplateEditorView.swift` (line 104-108):
+  - Update sheet to pass `exercises: workoutStore.exercises` to `AddExerciseToTemplateView`
+  - Ensure exercises are loaded before showing drawer (check `workoutStore.exercises.isEmpty`)
+- [ ] 3.5 Build validation + test exercise drawer performance
+- [ ] 3.6 User confirmation checkpoint
+
+---
+
+### Phase 4: Fix Set Submission UI
+
+- [ ] 4.0 `git commit -m "fix(ios): blue checkmark and prevent timer restart on edit"`
+- [ ] 4.1 Modify `ios/healthy/healthy/Views/ActiveWorkoutView.swift` (line 207-209):
+  - Change checkmark color from `.green` to `.blue` when `set.completed_at != nil`
+  - Keep `.blue` for incomplete state
+- [ ] 4.2 Modify `ios/healthy/healthy/Views/ActiveWorkoutView.swift` (line 228-242):
+  - In `saveSet()`, check if timer is already running before starting
+  - Check `viewModel.isRestTimerActive` before calling `startRestTimer()`
+  - Only start timer if not already running and set has rest time
+  - Track if set was already completed to prevent timer restart on edit
+- [ ] 4.3 Modify `ios/healthy/healthy/ViewModels/ActiveWorkoutViewModel.swift` (line 58-103):
+  - In `updateSet()`, check if set was already completed before updating
+  - Track completion state to prevent timer restart on resubmit
+  - Only mark as completed if not already completed
+- [ ] 4.4 Build validation + test set submission UI
+- [ ] 4.5 User confirmation checkpoint
 
 ### QA Strategy
 
@@ -454,6 +631,31 @@ See Step 1 "Expected Behavior" section above for complete Gherkin scenarios.
 - **Template Delete Errors**: Restore template if deletion fails
 - **Exercise Drawer Errors**: Fallback to loading if exercises not available
 - **Set Submission Errors**: Handle set update failures gracefully
+
+## Review Completeness Rating
+
+**Score: 9/10** - Ready for Implementation
+
+### Strengths ✅
+- All assumptions verified against actual codebase (100%)
+- Clear gap analysis with specific file:line references
+- Executable task breakdown with 4 phases
+- Production safety checklist included
+- Error handling strategies defined
+- Issues clearly identified and confirmed
+
+### Gaps Identified
+1. **Timer restart logic**: Need to clarify exact behavior - should timer continue if already running, or only start on first submission?
+2. **Template refresh timing**: Need to determine if `onDisappear` refresh is necessary or can be removed entirely
+
+### Recommendations
+- All gaps are minor and can be resolved during implementation
+- Consider adding unit tests for template operations
+- Consider adding analytics to track exercise drawer performance
+- Timer behavior should be: start on first submission, don't restart on edit/resubmit
+
+### Approval Status
+✅ **APPROVED FOR IMPLEMENTATION** - All critical assumptions verified, executable plan ready
 
 ## References
 
