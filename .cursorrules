@@ -1,0 +1,88 @@
+# Cursor Rules for Healthy Workout Project
+
+## Project Context
+
+This is a workout tracking application with:
+- **Backend**: FastAPI (Python) with Supabase database
+- **Frontend**: iOS SwiftUI application
+- **Architecture**: MVVM pattern for iOS, router-based for backend
+
+## Documentation References
+
+For detailed architecture and implementation details, refer to:
+- `docs/PROJECT_OVERVIEW.md` - Tech stack, deployment, environment setup
+- `docs/BACKEND_ARCHITECTURE.md` - Backend APIs, database, services
+- `docs/IOS_ARCHITECTURE.md` - iOS structure, components, state management
+
+## Code Style Guidelines
+
+### Backend (Python/FastAPI)
+- Use async/await for all database operations
+- Always use user-scoped Supabase clients for RLS-protected operations
+- Validate input with Pydantic models
+- Return consistent error responses with appropriate HTTP status codes
+- Use router prefixes and tags for organization
+- Document endpoints with docstrings
+
+### iOS (Swift/SwiftUI)
+- Follow MVVM architecture pattern
+- Use `@StateObject` for view-owned state, `@EnvironmentObject` for shared state
+- Keep Views focused on UI, ViewModels handle business logic
+- Use async/await for network calls
+- Cache data locally and sync automatically
+- Handle errors gracefully with user-friendly messages
+
+## Key Patterns
+
+### Backend
+- **Authentication**: Use `get_current_user` dependency for protected routes
+- **Database**: Use `user.get_supabase_client()` for RLS operations
+- **Models**: Define Pydantic models in `backend/models/`
+- **Routers**: Organize by domain (auth, exercises, workouts, etc.)
+
+### iOS
+- **State Management**: ObservableObject pattern with @Published properties
+- **Networking**: Use NetworkManager singleton for all API calls
+- **Caching**: Use DataStore classes for local persistence
+- **Sync**: Use DataSyncManager for automatic data synchronization
+
+## Common Tasks
+
+### Adding a New Backend Endpoint
+1. Create Pydantic models in `backend/models/`
+2. Add route handler in appropriate router
+3. Use `get_current_user` dependency for auth
+4. Use `user.get_supabase_client()` for database operations
+5. Return consistent response format
+
+### Adding a New iOS Feature
+1. Create models in `Models/`
+2. Add API methods to `NetworkManager`
+3. Create cache in `DataStore/` if needed
+4. Create ViewModel in `ViewModels/`
+5. Create View in `Views/`
+6. Add sync logic to `DataSyncManager` if needed
+
+## Important Notes
+
+- **RLS**: All user data is protected by Row Level Security - always use user-scoped clients
+- **Caching**: iOS app uses 4-hour cache TTL - sync automatically on foreground
+- **Offline**: Active workouts persist locally and sync when online
+- **Errors**: Handle network errors gracefully, show cached data when possible
+
+## File Locations
+
+- Backend routers: `backend/routers/`
+- Backend models: `backend/models/`
+- iOS views: `ios/healthy/healthy/Views/`
+- iOS view models: `ios/healthy/healthy/ViewModels/`
+- iOS models: `ios/healthy/healthy/Models/`
+- iOS network: `ios/healthy/healthy/Network/`
+- iOS data store: `ios/healthy/healthy/DataStore/`
+
+## Testing
+
+- Backend: Test with Swagger UI at `/docs`
+- iOS: Test on both simulator and physical device
+- Network: Ensure backend is running with `--host 0.0.0.0` for device testing
+
